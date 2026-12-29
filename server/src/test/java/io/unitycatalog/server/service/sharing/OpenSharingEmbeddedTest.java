@@ -1171,6 +1171,11 @@ public class OpenSharingEmbeddedTest extends BaseAuthCRUDTest {
     // Without the check, the recipient would read the tables of share "sales".
     String recipientPath = PROTOCOL + "/shares/sales%s/schemas/sales/tables";
     expectRawSemicolonRejected(token, recipientPath.formatted(";x"));
+    assertThat(
+            expect(400, token, HttpMethod.GET, recipientPath.formatted(";x"), null)
+                .path("errorCode")
+                .asText())
+        .isEqualTo("INVALID_PARAMETER_VALUE");
     // Armeria's client would send the %3B as a raw semicolon.
     ServerConfig recipientConfig = new ServerConfig(serverConfig.getServerUrl(), token);
     assertThat(TestUtils.sendRawGet(recipientConfig, recipientPath.formatted("%3Bx")).statusCode())
