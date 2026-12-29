@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.InvalidDefinitionException;
+import com.linecorp.armeria.client.WebClient;
 import com.linecorp.armeria.common.AggregatedHttpRequest;
 import com.linecorp.armeria.common.HttpData;
 import com.linecorp.armeria.common.HttpMethod;
 import com.linecorp.armeria.common.HttpRequest;
+import com.linecorp.armeria.common.HttpResponse;
 import com.linecorp.armeria.common.MediaType;
 import com.linecorp.armeria.common.RequestHeaders;
 import com.linecorp.armeria.common.util.BlockingTaskExecutor;
@@ -117,6 +119,31 @@ public class ArmeriaServerBuilderTest {
             ArmeriaServerBuilder.isTruncated(
                 DefaultRequestTarget.forServer(path, allowSemicolon, false)))
         .isEqualTo(isTruncated);
+  }
+
+  @Test
+  public void encodedSemicolonRemainsUsableWithWebClient() throws Exception {
+    int port;
+    try (java.net.ServerSocket socket = new java.net.ServerSocket(0)) {
+      port = socket.getLocalPort();
+    }
+    ArmeriaServerBuilder builder = newBuilder(port);
+    builder.selfAuthenticated(
+        host -> host.serviceUnder("/api/tables/", (ctx, req) -> HttpResponse.of("ok")));
+    Server server = builder.withSemicolonCheck().build();
+    server.start().join();
+    try {
+      int status =
+          WebClient.of("http://127.0.0.1:" + port)
+              .get("/api/tables/a%3Bb")
+              .aggregate()
+              .join()
+              .status()
+              .code();
+      assertThat(status).isEqualTo(200);
+    } finally {
+      server.stop().join();
+    }
   }
 
   @Test
