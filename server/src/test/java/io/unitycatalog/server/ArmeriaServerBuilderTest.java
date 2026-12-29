@@ -12,6 +12,7 @@ import com.linecorp.armeria.common.HttpRequest;
 import com.linecorp.armeria.common.MediaType;
 import com.linecorp.armeria.common.RequestHeaders;
 import com.linecorp.armeria.common.util.BlockingTaskExecutor;
+import com.linecorp.armeria.internal.common.DefaultRequestTarget;
 import com.linecorp.armeria.server.Server;
 import com.linecorp.armeria.server.ServiceRequestContext;
 import com.linecorp.armeria.server.annotation.JacksonRequestConverterFunction;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 public class ArmeriaServerBuilderTest {
@@ -95,6 +97,26 @@ public class ArmeriaServerBuilderTest {
     assertThatThrownBy(() -> newBuilder(9001).observabilityPort(configuredPort))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("between 1 and 65535");
+  }
+
+  // Armeria reads its allowSemicolonInPathComponent flag once per JVM, so this passes it directly.
+  @ParameterizedTest
+  @CsvSource({
+    "/api/tables/a;b, false, true",
+    "/api/tables/a;, false, true",
+    "/api/a;b/tables, false, true",
+    "/api/tables/a%3Bb, false, false",
+    "/api/tables/a?x=b;c, false, false",
+    "/api/tables/a;b, true, false",
+    "/api/tables/a%3Bb, true, false",
+    "/api/tables/a?x=b;c, true, false"
+  })
+  public void detectsAPathTruncatedAtASemicolon(
+      String path, boolean allowSemicolon, boolean isTruncated) {
+    assertThat(
+            ArmeriaServerBuilder.isTruncated(
+                DefaultRequestTarget.forServer(path, allowSemicolon, false)))
+        .isEqualTo(isTruncated);
   }
 
   @Test

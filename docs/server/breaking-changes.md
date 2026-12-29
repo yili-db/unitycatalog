@@ -15,6 +15,11 @@ release details, see the [GitHub release notes](https://github.com/unitycatalog/
   Fix clients that send the same key twice in one object. The same key in different objects is still accepted.
 - The Iceberg REST and `/delta/v1` APIs are unchanged and do not reject repeated keys.
 
+**An unencoded semicolon in a request path is rejected.**
+
+- Every API now returns HTTP 400 when a request path contains an unencoded `;`. Before, the server ignored the `;`
+  and the rest of that path segment, so a request to delete `a;b` deleted `a`. Encode it as `%3B`.
+
 ## 0.8.0
 
 ### Breaking changes
